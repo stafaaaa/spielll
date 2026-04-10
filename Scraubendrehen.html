@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Screwdom-like Puzzle</title>
+<style>
+:root{
+--bg1:#0f172a;
+--bg2:#111827;
+--panel:#1f2937cc;
+--line:#ffffff18;
+--text:#f8fafc;
+--muted:#cbd5e1;
+--accent:#60a5fa;
+--danger:#fb7185;
+--ok:#34d399;
+--gold:#fbbf24;
+}
+*{box-sizing:border-box}
+body{
+margin:0;
+font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+color:var(--text);
+background:
+radial-gradient(circle at top left,#1d4ed8 0%,transparent 28%),
+radial-gradient(circle at bottom right,#7c3aed 0%,transparent 24%),
+linear-gradient(160deg,var(--bg1),var(--bg2));
+min-height:100vh;
+display:flex;
+align-items:center;
+justify-content:center;
+padding:14px;
+}
+.app{
+width:min(100%,980px);
+display:grid;
+grid-template-columns: 1fr 280px;
+gap:14px;
+}
+.card{
+background:var(--panel);
+backdrop-filter: blur(10px);
+border:1px solid var(--line);
+border-radius:22px;
+box-shadow:0 20px 60px rgba(0,0,0,.35);
+}
+.left{
+padding:14px;
+}
+.right{
+padding:14px;
+display:flex;
+flex-direction:column;
+gap:12px;
+}
+.topbar{
+display:flex;
+align-items:center;
+justify-content:space-between;
+gap:12px;
+margin-bottom:12px;
+padding:8px 4px 0;
+}
+.title{
+font-size:clamp(20px,2.3vw,30px);
+font-weight:800;
+letter-spacing:.2px;
+}
+.sub{
+font-size:13px;
+color:var(--muted);
+}
+.buttons{
+display:flex;
+gap:8px;
+flex-wrap:wrap;
+}
+button{
+border:0;
+cursor:pointer;
+border-radius:14px;
+padding:10px 14px;
+font-weight:700;
+color:white;
+background:linear-gradient(180deg,#3b82f6,#2563eb);
+box-shadow:0 8px 20px rgba(37,99,235,.28);
+}
+button.secondary{
+background:linear-gradient(180deg,#475569,#334155);
+box-shadow:none;
+}
+button:active{transform:translateY(1px)}
+.boardWrap{
+position:relative;
+overflow:hidden;
+border-radius:24px;
+border:1px solid var(--line);
+background:
+linear-gradient(180deg,#0b1220aa,#0b1220cc),
+linear-gradient(90deg,#ffffff08 1px,transparent 1px),
+linear-gradient(#ffffff08 1px,transparent 1px);
+background-size:auto, 70px 70px, 70px 70px;
+min-height:620px;
+}
+#board{
+position:relative;
+width:100%;
+aspect-ratio: 1 / 1;
+min-height:620px;
+}
+
+.hole{
+position:absolute;
+width:44px;
+height:44px;
+border-radius:50%;
+transform:translate(-50%,-50%);
+background:
+radial-gradient(circle at 35% 35%, #263244 0 22%, #111827 23% 64%, #020617 65% 100%);
+box-shadow:
+inset 0 2px 6px rgba(255,255,255,.06),
+inset 0 -5px 12px rgba(0,0,0,.45),
+0 0 0 2px rgba(255,255,255,.04);
+z-index:1;
+}
+.hole.free::after{
+content:"+";
+position:absolute;
+inset:0;
+display:grid;
+place-items:center;
+color:#94a3b8;
+font-weight:900;
+font-size:22px;
+opacity:.8;
+}
+.hole.highlight{
+outline:3px solid rgba(96,165,250,.65);
+box-shadow:0 0 0 8px rgba(96,165,250,.14);
+}
+
+.plate{
+position:absolute;
+border-radius:22px;
+border:1px solid rgba(255,255,255,.12);
+box-shadow:
+0 18px 32px rgba(0,0,0,.28),
+inset 0 1px 0 rgba(255,255,255,.08);
+transition:transform .25s ease, opacity .25s ease, filter .25s ease;
+z-index:2;
+}
+.plate.floating{
+animation: floatUp .32s ease forwards;
+pointer-events:none;
+}
+@keyframes floatUp{
+0%{transform:translateY(0) scale(1);opacity:1}
+100%{transform:translateY(-18px) scale(1.04);opacity:0}
+}
+
+.screw{
+position:absolute;
+width:50px;
+height:50px;
+transform:translate(-50%,-50%);
+border-radius:50%;
+border:0;
+cursor:pointer;
+z-index:4;
+background:
+radial-gradient(circle at 35% 30%, #ffffff 0%, #d8dee9 22%, #9aa6b2 54%, #6b7280 76%, #4b5563 100%);
+box-shadow:
+0 7px 14px rgba(0,0,0,.4),
+inset 0 3px 5px rgba(255,255,255,.55),
+inset 0 -4px 6px rgba(0,0,0,.2);
+transition:transform .12s ease, filter .18s ease, box-shadow .18s ease;
+}
+.screw:hover{filter:brightness(1.05)}
+.screw:active{transform:translate(-50%,-50%) scale(.96)}
+.screw::before,
+.screw::after{
+content:"";
+position:absolute;
+left:50%;
+top:50%;
+width:24px;
+height:4px;
+border-radius:3px;
+background:#1f2937;
+transform:translate(-50%,-50%);
+box-shadow:0 1px 1px rgba(255,255,255,.08);
+}
+.screw::after{transform:translate(-50%,-50%) rotate(90deg)}
+.screw.blocked{
+filter:grayscale(.25) brightness(.78);
+box-shadow:
+0 0 0 3px rgba(251,113,133,.18),
+0 7px 14px rgba(0,0,0,.38);
+}
+
+.trayTitle, .panelTitle{
+font-size:14px;
+font-weight:800;
+color:#e2e8f0;
+letter-spacing:.2px;
+margin-bottom:8px;
+}
+.tray{
+display:grid;
+grid-template-columns:repeat(3,1fr);
+gap:10px;
+}
+.slot{
+height:72px;
+border-radius:18px;
+border:1px dashed rgba(255,255,255,.16);
+background:rgba(255,255,255,.04);
+position:relative;
+overflow:hidden;
+display:grid;
+place-items:center;
+}
+.slot.filled{
+border-style:solid;
+background:rgba(52,211,153,.10);
+border-color:rgba(52,211,153,.3);
+}
+.slot .miniScrew{
+width:38px;
+height:38px;
+border-radius:50%;
+background:
+radial-gradient(circle at 35% 30%, #ffffff 0%, #d8dee9 22%, #9aa6b2 54%, #6b7280 76%, #4b5563 100%);
+position:relative;
+box-shadow:0 6px 12px rgba(0,0,0,.28);
+}
+.slot .miniScrew::before,
+.slot .miniScrew::after{
+content:"";
+position:absolute;
+left:50%;
+top:50%;
+width:18px;
+height:3px;
+border-radius:3px;
+background:#1f2937;
+transform:translate(-50%,-50%);
+}
+.slot .miniScrew::after{transform:translate(-50%,-50%) rotate(90deg)}
+
+.infoBox{
+padding:14px;
+border-radius:18px;
+background:rgba(255,255,255,.05);
+border:1px solid var(--line);
+}
+.status{
+min-height:52px;
+font-size:14px;
+line-height:1.4;
+color:#e5e7eb;
+}
+.status .bad{color:#fda4af;font-weight:700}
+.status .good{color:#86efac;font-weight:700}
+.status .accent{color:#93c5fd;font-weight:700}
+.legend{
+font-size:13px;
+color:var(--muted);
+line-height:1.5;
+}
+.pillRow{
+display:flex;
+gap:8px;
+flex-wrap:wrap;
+}
+.pill{
+padding:8px 10px;
+border-radius:999px;
+font-size:12px;
+font-weight:700;
+background:rgba(255,255,255,.06);
+border:1px solid var(--line);
+color:#e2e8f0;
+}
+.win{
+position:absolute;
+inset:0;
+background:rgba(2,6,23,.72);
+display:none;
+align-items:center;
+justify-content:center;
+z-index:10;
+border-radius:24px;
+backdrop-filter: blur(4px);
+}
+.win.show{display:flex}
+.winCard{
+width:min(92%,420px);
+text-align:center;
+padding:24px;
+border-radius:24px;
+border:1px solid rgba(255,255,255,.15);
+background:linear-gradient(180deg,rgba(30,41,59,.96),rgba(15,23,42,.96));
+box-shadow:0 20px 70px rgba(0,0,0,.45);
+}
+.winCard h2{
+margin:0 0 10px;
+font-size:28px;
+}
+.winCard p{
+color:#cbd5e1;
+margin:0 0 18px;
+}
+
+@media (max-width: 900px){
+.app{grid-template-columns:1fr}
+.boardWrap,#board{min-height:540px}
+}
+@media (max-width: 560px){
+.boardWrap,#board{min-height:420px}
+.screw{width:44px;height:44px}
+.hole{width:38px;height:38px}
+.tray{grid-template-columns:repeat(3,1fr)}
+button{padding:9px 12px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<div class="left card">
+<div class="topbar">
+<div>
+<div class="title">Screw Puzzle</div>
+<div class="sub">Schrauben entfernen, in freie Löcher setzen, Platten lösen</div>
+</div>
+<div class="buttons">
+<button id="restartBtn" class="secondary">Neu starten</button>
+<button id="nextBtn">Nächstes Level</button>
+</div>
+</div>
+
+<div class="boardWrap">
+<div id="board"></div>
+<div class="win" id="win">
+<div class="winCard">
+<h2>Level geschafft</h2>
+<p>Alle Platten wurden gelöst.</p>
+<button id="winNext">Weiter</button>
+</div>
+</div>
+</div>
+</div>
+
+<div class="right card">
+<div class="infoBox">
+<div class="panelTitle">Status</div>
+<div class="status" id="status">Lade Level…</div>
+</div>
+
+<div class="infoBox">
+<div class="panelTitle">Freie Löcher</div>
+<div class="pillRow" id="holesInfo"></div>
+</div>
+
+<div class="infoBox">
+<div class="trayTitle">Ablage für entfernte Schrauben</div>
+<div class="tray" id="tray"></div>
+</div>
+
+<div class="infoBox">
+<div class="panelTitle">Hinweis</div>
+<div class="legend">
+Eine Schraube kann nur entfernt werden, wenn darunter keine andere Platte mehr liegt.
+Nach dem Entfernen musst du sie in ein freies Loch setzen. Wenn eine Platte keine Schrauben mehr hat, verschwindet sie.
+</div>
+</div>
+</div>
+</div>
+
+<script>
+(() => {
+const boardEl = document.getElementById("board");
+const trayEl = document.getElementById("tray");
+const statusEl = document.getElementById("status");
+const holesInfoEl = document.getElementById("holesInfo");
+const winEl = document.getElementById("win");
+const restartBtn = document.getElementById("restartBtn");
+const nextBtn = document.getElementById("nextBtn");
+const winNext = document.getElementById("winNext");
+
+const LEVELS = [
+{
+traySize: 3,
+holes: [
+{id:"h1", x:18, y:18}, {id:"h2", x:50, y:18}, {id:"h3", x:82, y:18},
+{id:"h4", x:18, y:82}, {id:"h5", x:50, y:82}, {id:"h6", x:82, y:82}
+],
+freeHoles: ["h2", "h5"],
+plates: [
+{id:"A", x:12, y:10, w:34, h:50, z:1, color:"#f59e0b", screws:["a1","a2"]},
+{id:"B", x:34, y:30, w:36, h:48, z:2, color:"#06b6d4", screws:["b1","b2"]},
+{id:"C", x:56, y:16, w:28, h:40, z:3, color:"#8b5cf6", screws:["c1","c2"]}
+],
+screws: [
+{id:"a1", holeId:"h1", plateId:"A"},
+{id:"a2", holeId:"h4", plateId:"A"},
+{id:"b1", holeId:"h2", plateId:"B"},
+{id:"b2", holeId:"h5", plateId:"B"},
+{id:"c1", holeId:"h3", plateId:"C"},
+{id:"c2", holeId:"h6", plateId:"C"}
+]
+},
+{
+traySize: 3,
+holes: [
+{id:"h1", x:16, y:18}, {id:"h2", x:38, y:18}, {id:"h3", x:60, y:18}, {id:"h4", x:82, y:18},
+{id:"h5", x:16, y:50}, {id:"h6", x:38, y:50}, {id:"h7", x:60, y:50}, {id:"h8", x:82, y:50},
+{id:"h9", x:16, y:82}, {id:"h10", x:38, y:82}, {id:"h11", x:60, y:82}, {id:"h12", x:82, y:82}
+],
+freeHoles: ["h4", "h10"],
+plates: [
+{id:"A", x:10, y:14, w:42, h:30, z:1, color:"#22c55e", screws:["a1","a2"]},
+{id:"B", x:26, y:38, w:42, h:30, z:2, color:"#ef4444", screws:["b1","b2"]},
+{id:"C", x:48, y:14, w:36, h:30, z:3, color:"#3b82f6", screws:["c1","c2"]},
+{id:"D", x:50, y:54, w:30, h:24, z:4, color:"#eab308", screws:["d1","d2"]}
+],
+screws: [
+{id:"a1", holeId:"h1", plateId:"A"},
+{id:"a2", holeId:"h6", plateId:"A"},
+{id:"b1", holeId:"h5", plateId:"B"},
+{id:"b2", holeId:"h10", plateId:"B"},
+{id:"c1", holeId:"h3", plateId:"C"},
+{id:"c2", holeId:"h8", plateId:"C"},
+{id:"d1", holeId:"h7", plateId:"D"},
+{id:"d2", holeId:"h11", plateId:"D"}
+]
+},
+{
+traySize: 4,
+holes: [
+{id:"h1",x:16,y:16},{id:"h2",x:34,y:16},{id:"h3",x:52,y:16},{id:"h4",x:70,y:16},{id:"h5",x:88,y:16},
+{id:"h6",x:16,y:38},{id:"h7",x:34,y:38},{id:"h8",x:52,y:38},{id:"h9",x:70,y:38},{id:"h10",x:88,y:38},
+{id:"h11",x:16,y:60},{id:"h12",x:34,y:60},{id:"h13",x:52,y:60},{id:"h14",x:70,y:60},{id:"h15",x:88,y:60},
+{id:"h16",x:16,y:82},{id:"h17",x:34,y:82},{id:"h18",x:52,y:82},{id:"h19",x:70,y:82},{id:"h20",x:88,y:82}
+],
+freeHoles:["h5","h16","h19"],
+plates:[
+{id:"A",x:10,y:10,w:30,h:28,z:1,color:"#14b8a6",screws:["a1","a2"]},
+{id:"B",x:30,y:26,w:34,h:26,z:2,color:"#f97316",screws:["b1","b2"]},
+{id:"C",x:52,y:10,w:30,h:28,z:3,color:"#6366f1",screws:["c1","c2"]},
+{id:"D",x:12,y:52,w:32,h:24,z:2,color:"#ec4899",screws:["d1","d2"]},
+{id:"E",x:48,y:50,w:34,h:26,z:4,color:"#84cc16",screws:["e1","e2"]}
+],
+screws:[
+{id:"a1",holeId:"h1",plateId:"A"},
+{id:"a2",holeId:"h7",plateId:"A"},
+{id:"b1",holeId:"h7",plateId:"B"},
+{id:"b2",holeId:"h13",plateId:"B"},
+{id:"c1",holeId:"h4",plateId:"C"},
+{id:"c2",holeId:"h9",plateId:"C"},
+{id:"d1",holeId:"h11",plateId:"D"},
+{id:"d2",holeId:"h17",plateId:"D"},
+{id:"e1",holeId:"h14",plateId:"E"},
+{id:"e2",holeId:"h18",plateId:"E"}
+]
+}
+];
+
+let levelIndex = 0;
+let state = null;
+
+function clone(obj){
+return JSON.parse(JSON.stringify(obj));
+}
+
+function loadLevel(index){
+levelIndex = (index + LEVELS.length) % LEVELS.length;
+const L = clone(LEVELS[levelIndex]);
+
+state = {
+holes: L.holes.map(h => ({...h, occupiedBy:null, free:L.freeHoles.includes(h.id)})),
+plates: L.plates.map(p => ({...p, removed:false})),
+screws: L.screws.map(s => ({...s, removed:false, stored:false})),
+tray: Array.from({length:L.traySize}, (_,i) => ({id:i, screwId:null}))
+};
+
+// occupy holes with screws
+state.screws.forEach(s => {
+const hole = getHole(s.holeId);
+if (hole) hole.occupiedBy = s.id;
+});
+
+render();
+setStatus(`Level <span class="accent">${levelIndex + 1}</span>. Entferne zuerst die Schrauben, die oben frei liegen.`);
+winEl.classList.remove("show");
+}
+
+function getHole(id){ return state.holes.find(h => h.id === id); }
+function getScrew(id){ return state.screws.find(s => s.id === id); }
+function getPlate(id){ return state.plates.find(p => p.id === id); }
+
+function topPlateAtHole(holeId){
+const mounted = state.screws.filter(s => !s.removed && s.holeId === holeId);
+if (!mounted.length) return null;
+let top = null;
+for (const ms of mounted){
+const p = getPlate(ms.plateId);
+if (p && !p.removed && (!top || p.z > top.z)) top = p;
+}
+return top;
+}
+
+function isScrewRemovable(screwId){
+const s = getScrew(screwId);
+if (!s || s.removed) return false;
+const top = topPlateAtHole(s.holeId);
+return top && top.id === s.plateId;
+}
+
+function availableFreeHole(excludeHoleId = null){
+return state.holes.find(h => h.free && !h.occupiedBy && h.id !== excludeHoleId) || null;
+}
+
+function removeScrew(screwId){
+const s = getScrew(screwId);
+if (!s || s.removed) return;
+
+if (!isScrewRemovable(screwId)){
+flashBlocked(screwId);
+setStatus(`<span class="bad">Blockiert.</span> Über dieser Schraube liegt noch eine andere Platte.`);
+return;
+}
+
+const traySlot = state.tray.find(t => !t.screwId);
+if (!traySlot){
+setStatus(`<span class="bad">Ablage voll.</span> Kein Platz für weitere entfernte Schrauben.`);
+return;
+}
+
+const oldHole = getHole(s.holeId);
+if (oldHole) oldHole.occupiedBy = null;
+
+s.removed = true;
+s.stored = true;
+traySlot.screwId = s.id;
+
+const freeHole = availableFreeHole();
+if (freeHole){
+highlightHole(freeHole.id);
+setStatus(`Schraube entfernt. Setze sie jetzt in ein <span class="accent">freies Loch</span>.`);
+} else {
+setStatus(`<span class="bad">Kein freies Loch verfügbar.</span> Du musst erst eine Platte lösen.`);
+}
+
+cleanupReleasedPlates();
+render();
+checkWin();
+}
+
+function moveStoredScrewToHole(screwId, holeId){
+const s = getScrew(screwId);
+const hole = getHole(holeId);
+if (!s || !hole || !s.stored) return;
+if (!hole.free || hole.occupiedBy){
+setStatus(`<span class="bad">Dieses Loch ist nicht frei.</span>`);
+return;
+}
+
+const slot = state.tray.find(t => t.screwId === s.id);
+if (slot) slot.screwId = null;
+
+s.stored = false;
+s.removed = false;
+s.holeId = hole.id;
+hole.occupiedBy = s.id;
+
+setStatus(`Schraube eingesetzt. Prüfe jetzt die nächsten freien Schrauben.`);
+render();
+cleanupReleasedPlates();
+render();
+checkWin();
+}
+
+function cleanupReleasedPlates(){
+let changed = false;
+
+state.plates.forEach(p => {
+if (p.removed) return;
+const mounted = state.screws.filter(s => !s.removed && s.plateId === p.id);
+if (mounted.length === 0){
+p.removed = true;
+animatePlateOut(p.id);
+changed = true;
+}
+});
+
+if (changed){
+const stillFree = availableFreeHole();
+if (stillFree){
+setStatus(`<span class="good">Platte gelöst.</span> Neue Wege sind frei.`);
+}
+}
+}
+
+function checkWin(){
+const left = state.plates.filter(p => !p.removed).length;
+if (left === 0){
+winEl.classList.add("show");
+setStatus(`<span class="good">Alles gelöst.</span> Das Level ist geschafft.`);
+}
+}
+
+function animatePlateOut(plateId){
+const el = boardEl.querySelector(`.plate[data-id="${plateId}"]`);
+if (el){
+el.classList.add("floating");
+setTimeout(() => render(), 240);
+}
+}
+
+function setStatus(html){
+statusEl.innerHTML = html;
+}
+
+function highlightHole(holeId){
+requestAnimationFrame(() => {
+boardEl.querySelectorAll('.hole').forEach(h => h.classList.remove('highlight'));
+const holeEl = boardEl.querySelector(`.hole[data-id="${holeId}"]`);
+if (holeEl) holeEl.classList.add('highlight');
+});
+}
+
+function flashBlocked(screwId){
+const el = boardEl.querySelector(`.screw[data-id="${screwId}"]`);
+if (!el) return;
+el.animate([
+{ transform: 'translate(-50%,-50%) translateX(0)' },
+{ transform: 'translate(-50%,-50%) translateX(-5px)' },
+{ transform: 'translate(-50%,-50%) translateX(5px)' },
+{ transform: 'translate(-50%,-50%) translateX(0)' }
+], { duration: 220, iterations: 1 });
+}
+
+function renderBoard(){
+boardEl.innerHTML = "";
+
+const platesSorted = [...state.plates].sort((a,b) => a.z - b.z);
+platesSorted.forEach(p => {
+if (p.removed) return;
+const plate = document.createElement("div");
+plate.className = "plate";
+plate.dataset.id = p.id;
+plate.style.left = p.x + "%";
+plate.style.top = p.y + "%";
+plate.style.width = p.w + "%";
+plate.style.height = p.h + "%";
+plate.style.background = `linear-gradient(160deg, ${shade(p.color, 24)}, ${p.color})`;
+plate.style.zIndex = 2 + p.z;
+boardEl.appendChild(plate);
+});
+
+state.holes.forEach(h => {
+const hole = document.createElement("div");
+hole.className = "hole" + (h.free && !h.occupiedBy ? " free" : "");
+hole.dataset.id = h.id;
+hole.style.left = h.x + "%";
+hole.style.top = h.y + "%";
+hole.style.zIndex = 1;
+hole.onclick = () => {
+const stored = state.screws.find(s => s.stored);
+if (stored && h.free && !h.occupiedBy){
+moveStoredScrewToHole(stored.id, h.id);
+}
+};
+boardEl.appendChild(hole);
+});
+
+state.screws.forEach(s => {
+if (s.removed) return;
+const hole = getHole(s.holeId);
+if (!hole) return;
+const screw = document.createElement("button");
+screw.className = "screw";
+screw.dataset.id = s.id;
+if (!isScrewRemovable(s.id)) screw.classList.add("blocked");
+screw.style.left = hole.x + "%";
+screw.style.top = hole.y + "%";
+screw.style.zIndex = 20 + (getPlate(s.plateId)?.z || 0);
+screw.onclick = (e) => {
+e.stopPropagation();
+removeScrew(s.id);
+};
+boardEl.appendChild(screw);
+});
+}
+
+function renderTray(){
+trayEl.innerHTML = "";
+state.tray.forEach(slotData => {
+const slot = document.createElement("div");
+slot.className = "slot" + (slotData.screwId ? " filled" : "");
+if (slotData.screwId){
+const m = document.createElement("div");
+m.className = "miniScrew";
+slot.appendChild(m);
+}
+trayEl.appendChild(slot);
+});
+}
+
+function renderHolesInfo(){
+holesInfoEl.innerHTML = "";
+const free = state.holes.filter(h => h.free && !h.occupiedBy).length;
+const total = state.holes.filter(h => h.free).length;
+const leftPlates = state.plates.filter(p => !p.removed).length;
+const stored = state.screws.filter(s => s.stored).length;
+
+[
+`Level ${levelIndex + 1}`,
+`${free}/${total} freie Löcher`,
+`${leftPlates} Platten übrig`,
+`${stored} Schraube in Ablage`
+].forEach(t => {
+const pill = document.createElement("div");
+pill.className = "pill";
+pill.textContent = t;
+holesInfoEl.appendChild(pill);
+});
+}
+
+function render(){
+renderBoard();
+renderTray();
+renderHolesInfo();
+}
+
+function shade(hex, amt){
+const c = hex.replace('#','');
+const num = parseInt(c,16);
+let r = (num >> 16) + amt;
+let g = ((num >> 8) & 0x00FF) + amt;
+let b = (num & 0x0000FF) + amt;
+r = Math.max(Math.min(255,r),0);
+g = Math.max(Math.min(255,g),0);
+b = Math.max(Math.min(255,b),0);
+return "#" + (r<<16 | g<<8 | b).toString(16).padStart(6,'0');
+}
+
+restartBtn.onclick = () => loadLevel(levelIndex);
+nextBtn.onclick = () => loadLevel(levelIndex + 1);
+winNext.onclick = () => loadLevel(levelIndex + 1);
+
+loadLevel(0);
+})();
+</script>
+</body>
+</html>
